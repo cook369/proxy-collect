@@ -6,9 +6,12 @@ import pytest
 
 from core.exceptions import ParseError
 from utils.youtube import (
+    extract_description_links,
+    extract_description_urls,
     extract_youtube_redirect_url,
     find_latest_video_url,
     get_playlist_videos,
+    normalize_youtube_url,
 )
 
 
@@ -151,7 +154,7 @@ def test_find_latest_video_url_raises_parse_error_when_no_match():
                                                             "metadata": {
                                                                 "lockupMetadataViewModel": {
                                                                     "title": {
-                                                                        "content": "其它视频 免费节点"
+                                                                        "content": "其它视频 节点分享"
                                                                     }
                                                                 }
                                                             },
@@ -191,4 +194,117 @@ def test_extract_youtube_redirect_url_decodes_target_url():
             "paste.to",
         )
         == "https://paste.to/?abc123#FragmentKey"
+    )
+
+
+def test_extract_youtube_redirect_url_stops_at_quote_boundary():
+    html = (
+        r'"url":"https://www.youtube.com/redirect?event=backstage_event'
+        r"\u0026q=https%3A%2F%2Fpaste.to%2F%3Fabc123%235jcLGtArjmGNKi"
+        r'","target":"TARGET_NEW_WINDOW"'
+    )
+
+    assert (
+        extract_youtube_redirect_url(html, "paste.to")
+        == "https://paste.to/?abc123#5jcLGtArjmGNKi"
+    )
+
+
+def test_extract_description_urls_from_yt_initial_data():
+    data = {
+        "contents": {
+            "attributedDescription": {
+                "content": "节点信息见帖子",
+                "commandRuns": [
+                    {
+                        "onTap": {
+                            "innertubeCommand": {
+                                "urlEndpoint": {
+                                    "url": "https://www.youtube.com/post/UgkABC"
+                                },
+                                "commandMetadata": {
+                                    "webCommandMetadata": {
+                                        "url": (
+                                            "https://www.youtube.com/redirect"
+                                            "?q=https%3A%2F%2Fwww.qfnode.dpdns.org%2F"
+                                        )
+                                    }
+                                },
+                            }
+                        }
+                    }
+                ],
+            }
+        }
+    }
+    html = f"<script>var ytInitialData = {json.dumps(data)};</script>"
+
+    assert extract_description_urls(html) == [
+        "https://www.youtube.com/post/UgkABC",
+        "https://www.qfnode.dpdns.org/",
+    ]
+    assert extract_description_links(html, ("youtube.com/post/",)) == [
+        "https://www.youtube.com/post/UgkABC"
+    ]
+    # 仅按 host[/path] 匹配，查询参数中的同名子串不应命中
+    data_with_query = {
+        "attributedDescription": {
+            "content": "https://example.com/?next=youtube.com/post/x",
+        }
+    }
+    html_with_query = (
+        f"<script>var ytInitialData = {json.dumps(data_with_query)};</script>"
+    )
+    assert extract_description_links(html_with_query, ("youtube.com/post/",)) == []
+
+
+def test_extract_youtube_redirect_url_falls_back_to_description_content():
+    data = {
+        "attributedDescription": {
+            "content": "下载地址：https://paste.to/?abc123#FragmentKey",
+        }
+    }
+    html = f"<script>var ytInitialData = {json.dumps(data)};</script>"
+
+    assert (
+        extract_youtube_redirect_url(html, "paste.to")
+        == "https://paste.to/?abc123#FragmentKey"
+    )
+
+
+def test_extract_youtube_redirect_url_from_player_short_description():
+    data = {"videoDetails": {"shortDescription": "https://paste.to/?xyz#key。"}}
+    html = f"<script>var ytInitialPlayerResponse = {json.dumps(data)};</script>"
+
+    assert (
+        extract_youtube_redirect_url(html, "paste.to") == "https://paste.to/?xyz#key"
+    )
+
+
+def test_normalize_youtube_url_expands_redirect_and_strips_punctuation():
+    assert (
+        normalize_youtube_url(
+            "https://www.youtube.com/redirect?q=https%3A%2F%2Fexample.com%2Fa%2F"
+        )
+        == "https://example.com/a/"
+    )
+    assert (
+        normalize_youtube_url("/redirect?q=https%3A%2F%2Fexample.com%2Frel")
+        == "https://example.com/rel"
+    )
+    assert normalize_youtube_url('"https://example.com/a/",') == "https://example.com/a/"
+    assert (
+        normalize_youtube_url("https://evilyoutube.com/redirect?q=https%3A%2F%2Fx")
+        == "https://evilyoutube.com/redirect?q=https%3A%2F%2Fx"
+    )
+
+
+def test_extract_youtube_redirect_url_keeps_raw_query_params():
+    html = (
+        'href="/redirect?q=https://paste.to/?a=1&b=2'
+        '&redir_token=xyz&v=abc">'
+    )
+
+    assert extract_youtube_redirect_url(html, "paste.to") == (
+        "https://paste.to/?a=1&b=2"
     )

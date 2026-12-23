@@ -112,6 +112,56 @@ def test_parse_subscription_tasks_from_decrypted_share():
     assert tasks[1].url == "https://example.com/zyfxs-clash.jpg"
 
 
+def test_get_download_tasks_follows_post_link_from_description(monkeypatch):
+    mock_http_client = Mock(spec=HttpClient)
+    collector = ZYFXSCollector(http_client=mock_http_client)
+    collector.today_page = "https://www.youtube.com/watch?v=LATEST"
+    collector.skip_if_cached = Mock()
+
+    video_data = {
+        "attributedDescription": {
+            "content": "节点信息见帖子",
+            "commandRuns": [
+                {
+                    "onTap": {
+                        "innertubeCommand": {
+                            "urlEndpoint": {
+                                "url": "https://www.youtube.com/post/UgkABC"
+                            }
+                        }
+                    }
+                }
+            ],
+        }
+    }
+    video_html = f"<script>var ytInitialData = {json.dumps(video_data)};</script>"
+    post_html = (
+        r'"url":"https://www.youtube.com/redirect?event=backstage_event'
+        r"\u0026q=https%3A%2F%2Fpaste.to%2F%3Fabc123%235jcFragment"
+        r'","target":"TARGET_NEW_WINDOW"'
+    )
+    collector.fetch_html = Mock(side_effect=[video_html, post_html])
+
+    paste_to_service = Mock()
+    paste_to_service.decrypt_url.return_value = PasswordAttemptResult(
+        password="1234", content="share content"
+    )
+    paste_to_service_class = Mock(return_value=paste_to_service)
+    monkeypatch.setattr("collectors.base.PasteToService", paste_to_service_class)
+    collector.parse_subscription_tasks = Mock(return_value=[])
+
+    collector.get_download_tasks()
+
+    assert [call.args[0] for call in collector.fetch_html.call_args_list] == [
+        "https://www.youtube.com/watch?v=LATEST",
+        "https://www.youtube.com/post/UgkABC",
+    ]
+    paste_to_service.decrypt_url.assert_called_once_with(
+        "https://paste.to/?abc123#5jcFragment",
+        password=None,
+    )
+
+
 def test_get_download_tasks_uses_paste_to_service(monkeypatch):
     mock_http_client = Mock(spec=HttpClient)
     collector = ZYFXSCollector(http_client=mock_http_client)

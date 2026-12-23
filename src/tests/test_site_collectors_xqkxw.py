@@ -32,7 +32,7 @@ def test_extract_latest_video_url_from_playlist_selects_matching_title():
                                                             "metadata": {
                                                                 "lockupMetadataViewModel": {
                                                                     "title": {
-                                                                        "content": "其它视频 免费节点"
+                                                                        "content": "其它视频 节点分享"
                                                                     }
                                                                 }
                                                             },
