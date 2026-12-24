@@ -1,6 +1,7 @@
 """YouTube 采集辅助函数测试"""
 
 import json
+from unittest.mock import Mock
 
 import pytest
 
@@ -8,6 +9,7 @@ from core.exceptions import ParseError
 from utils.youtube import (
     extract_description_links,
     extract_description_urls,
+    extract_redirect_url_via_description_pages,
     extract_youtube_redirect_url,
     find_latest_video_url,
     get_playlist_videos,
@@ -297,6 +299,61 @@ def test_normalize_youtube_url_expands_redirect_and_strips_punctuation():
         normalize_youtube_url("https://evilyoutube.com/redirect?q=https%3A%2F%2Fx")
         == "https://evilyoutube.com/redirect?q=https%3A%2F%2Fx"
     )
+
+
+def test_extract_redirect_url_via_description_pages_follows_matching_page():
+    data = {
+        "attributedDescription": {
+            "content": "帖子：https://www.youtube.com/post/UgkABC",
+        }
+    }
+    html = f"<script>var ytInitialData = {json.dumps(data)};</script>"
+    post_html = (
+        r'"url":"https://www.youtube.com/redirect?q='
+        r'https%3A%2F%2Fpaste.to%2F%3Fabc%23key"'
+    )
+    fetched = []
+
+    def fetch_html(url: str) -> str:
+        fetched.append(url)
+        return post_html
+
+    assert (
+        extract_redirect_url_via_description_pages(
+            html,
+            "paste.to",
+            link_patterns=("youtube.com/post/",),
+            fetch_html=fetch_html,
+        )
+        == "https://paste.to/?abc#key"
+    )
+    assert fetched == ["https://www.youtube.com/post/UgkABC"]
+
+
+def test_extract_redirect_url_via_description_pages_raises_without_match():
+    html = "<script>var ytInitialData = {};</script>"
+
+    with pytest.raises(ParseError, match="No paste.to URL found"):
+        extract_redirect_url_via_description_pages(
+            html,
+            "paste.to",
+            link_patterns=("youtube.com/post/",),
+            fetch_html=lambda _: "",
+        )
+
+
+def test_extract_redirect_url_via_description_pages_skips_fallback_without_patterns():
+    html = "<script>var ytInitialData = {};</script>"
+    fetch_html = Mock()
+
+    with pytest.raises(ParseError, match="No paste.to URL found"):
+        extract_redirect_url_via_description_pages(
+            html,
+            "paste.to",
+            link_patterns=(),
+            fetch_html=fetch_html,
+        )
+    fetch_html.assert_not_called()
 
 
 def test_extract_youtube_redirect_url_keeps_raw_query_params():

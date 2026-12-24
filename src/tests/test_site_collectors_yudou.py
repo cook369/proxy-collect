@@ -43,13 +43,13 @@ class TestYudouCollector:
         home_html = """
         <html>
             <body>
-                <a href="https://www.yudou789.top/2026/01/today.html">免费精选节点</a>
+                <a href="https://www.yudou99.com/2026/01/today.html">免费精选节点</a>
             </body>
         </html>
         """
 
         today_url = collector.get_today_url(home_html)
-        assert today_url == "https://www.yudou789.top/2026/01/today.html"
+        assert today_url == "https://www.yudou99.com/2026/01/today.html"
 
     def test_get_today_url_not_found(self):
         """测试首页未找到链接的情况"""
@@ -106,7 +106,7 @@ class TestYudouCollector:
         collector = YudouCollector(http_client=mock_http_client)
 
         assert collector.name == "yudou"
-        assert collector.home_page == "https://www.yudou789.top/"
+        assert collector.home_page == "https://www.yudou99.com/"
 
     def test_aes_pattern(self):
         """测试 AES 密文模式"""

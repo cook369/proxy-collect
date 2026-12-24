@@ -15,20 +15,18 @@ from utils.passwords import (
 )
 
 
-def test_get_today_url_extracts_post_link():
+def test_get_today_url_extracts_youtube_link():
     collector = JCNodeCollector(http_client=Mock(spec=HttpClient))
     html = """
     <html><body>
       <div id="top"><main><article><div>
         <p>1</p><p>2</p><p>3</p><p>4</p>
-        <p><a href="https://jcnode.com/posts/free-nodes/20260615/">today</a></p>
+        <p><a href="https://youtu.be/dQw4w9WgXcQ">today</a></p>
       </div></article></main></div>
     </body></html>
     """
 
-    assert (
-        collector.get_today_url(html) == "https://jcnode.com/posts/free-nodes/20260615/"
-    )
+    assert collector.get_today_url(html) == "https://youtu.be/dQw4w9WgXcQ"
 
 
 def test_parse_subscription_tasks_extracts_clash_and_v2ray_urls():

@@ -9,9 +9,9 @@ from core.interfaces import HttpClient
 
 HOME_HTML = """
 <html><body>
-<a href="https://www.qfnode.dpdns.org/posts/2026-12-22-node/">12-22</a>
-<a href="/posts/2026-12-23-node/">12-23</a>
-<a href="/posts/2026-12-24-other/">other</a>
+<a aria-label="post link to 2026年12月23日更新 308+ 免费节点订阅" href="https://www.qfnode.dpdns.org/posts/2026-12-23-node/">12-23</a>
+<a aria-label="post link to 2026年12月22日更新 307+ 免费节点订阅" href="https://www.qfnode.dpdns.org/posts/2026-12-22-node/">12-22</a>
+<a aria-label="other post" href="https://www.qfnode.dpdns.org/posts/2026-12-24-other/">other</a>
 </body></html>
 """
 
@@ -25,7 +25,7 @@ POST_HTML = """
 """
 
 
-def test_get_today_url_selects_latest_post_and_resolves_relative_url():
+def test_get_today_url_selects_first_matching_post():
     collector = QFZYFXCollector(http_client=Mock(spec=HttpClient))
 
     assert (

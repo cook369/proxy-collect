@@ -11,7 +11,7 @@ from typing import Protocol
 import yaml
 
 from config.settings import default_config
-from core.exceptions import DownloadError, NetworkError, ParseError, ValidationError
+from core.exceptions import DownloadError, NetworkError, ValidationError
 from core.interfaces import HttpClient
 from core.models import CollectorResult, DownloadTask, FileManifest, ProxyInfo
 from services.paste_to_service import PasteToService
@@ -21,11 +21,7 @@ from utils.passwords import (
     CharsetPasswordStrategy,
     DictionaryPasswordStrategy,
 )
-from utils.youtube import (
-    extract_description_links,
-    extract_youtube_redirect_url,
-    find_latest_video_url,
-)
+from utils.youtube import extract_youtube_redirect_url, find_latest_video_url
 
 # 内容验证常量
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
@@ -347,8 +343,8 @@ class CachedCollectorResult(Exception):
 class YouTubeBaseCollector(BaseCollector):
     """YouTube 采集器基类
 
-    公共骨架: 首页 → 找最新视频 → 拉视频页 → 提取重定向 URL（可跟随简介中间页面）
-    → 处理内容。子类实现 get_today_url / resolve_tasks_from_redirect。
+    公共骨架: 首页 → 找最新视频 → 拉视频页 → 提取重定向 URL → 处理内容
+    子类实现 get_today_url / resolve_tasks_from_redirect。
 
     子类需定义:
         home_page: YouTube 首页/播放列表 URL
@@ -358,9 +354,6 @@ class YouTubeBaseCollector(BaseCollector):
 
     redirect_target_host: str = ""
     home_check_keyword: str = "免费节点"
-    # 简介中间链接模式：当视频页没有目标链接时，按顺序访问命中的中间页面
-    # （例如 zyfxs 把 paste.to 链接放在 YouTube post 页面中）
-    description_link_patterns: tuple[str, ...] = ()
 
     def get_download_tasks(self) -> list[DownloadTask]:
         """从 YouTube 最新视频中提取订阅任务"""
@@ -382,30 +375,8 @@ class YouTubeBaseCollector(BaseCollector):
         return self.resolve_tasks_from_redirect(target_url)
 
     def extract_redirect_url(self, video_html: str) -> str:
-        """从 YouTube 视频页提取重定向目标 URL
-
-        若视频页中找不到目标站点链接，会尝试跟随简介中的中间页面
-        （由 ``description_link_patterns`` 配置）再做一次提取。
-        """
-        try:
-            return extract_youtube_redirect_url(video_html, self.redirect_target_host)
-        except ParseError:
-            for page_url in self.get_description_page_urls(video_html):
-                logger.info(f"[{self.name}] Following description link: {page_url}")
-                page_html = self.fetch_html(page_url)
-                try:
-                    return extract_youtube_redirect_url(
-                        page_html, self.redirect_target_host
-                    )
-                except ParseError:
-                    continue
-            raise
-
-    def get_description_page_urls(self, video_html: str) -> list[str]:
-        """提取简介中需要继续访问的中间页面链接"""
-        if not self.description_link_patterns:
-            return []
-        return extract_description_links(video_html, self.description_link_patterns)
+        """从 YouTube 视频页提取重定向目标 URL"""
+        return extract_youtube_redirect_url(video_html, self.redirect_target_host)
 
     @abstractmethod
     def get_today_url(self, home_html: str) -> tuple[str, str]:

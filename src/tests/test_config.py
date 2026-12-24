@@ -35,7 +35,7 @@ class TestProxyConfig:
     def test_default_values(self):
         """测试默认值"""
         config = ProxyConfig()
-        assert config.github_proxy == "https://ghproxy.net"
+        assert config.github_proxy == "https://gh-proxy.com"
         assert config.test_url == "http://httpbin.org/ip"
         assert config.max_available == 30
         assert config.check_timeout == 5

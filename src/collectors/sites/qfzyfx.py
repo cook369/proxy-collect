@@ -4,18 +4,9 @@
 以静态 HTML 形式发布在最新文章页中，不再需要口令或 paste.to 解密。
 """
 
-import html
-import re
-from urllib.parse import urljoin
-
 from collectors.base import BaseCollector, register_collector
 from collectors.mixins import HtmlParser, TwoStepCollectorMixin
 from core.models import DownloadTask
-
-# 文章链接形如 /posts/2026-12-23-node/
-_POST_LINK_RE = re.compile(
-    r"""href=["']([^"']*?/posts/(\d{4}-\d{2}-\d{2})-node/?)["']"""
-)
 
 _CLASH_LINK_XPATH = (
     'string((//strong[contains(translate(., "CLASH", "clash"), "clash")]'
@@ -36,13 +27,11 @@ class QFZYFXCollector(TwoStepCollectorMixin, BaseCollector):
 
     def get_today_url(self, home_html: str) -> str | None:
         """从首页提取最新文章链接"""
-        candidates = _POST_LINK_RE.findall(home_html)
-        if not candidates:
+        parser = HtmlParser(home_html, self.name)
+        href = parser.xpath('//a[contains(@aria-label, "免费节点")]/@href')
+        if not href:
             return None
-
-        # 选择日期最新的一篇，避免依赖首页排序
-        href, _ = max(candidates, key=lambda item: item[1])
-        return urljoin(self.home_page, html.unescape(href))
+        return href.strip()
 
     def parse_download_tasks(self, today_html: str) -> list[DownloadTask]:
         """从文章页解析 Clash / V2Ray 订阅链接"""

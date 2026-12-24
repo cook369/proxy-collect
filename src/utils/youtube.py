@@ -3,7 +3,7 @@
 import html
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -303,6 +303,32 @@ def extract_youtube_redirect_url(
         raise ParseError(f"No {target_host} URL found")
 
     return matches[-1]
+
+
+def extract_redirect_url_via_description_pages(
+    video_html: str,
+    target_host: str,
+    *,
+    link_patterns: tuple[str, ...],
+    fetch_html: Callable[[str], str],
+) -> str:
+    """从视频简介中的中间页面继续提取目标站点 URL
+
+    视频页本身找不到目标链接时，按 ``link_patterns`` 筛选简介中的中间页面，
+    依次抓取并再次提取目标链接。
+    """
+    try:
+        return extract_youtube_redirect_url(video_html, target_host)
+    except ParseError as e:
+        if not link_patterns:
+            raise
+        for page_url in extract_description_links(video_html, link_patterns):
+            page_html = fetch_html(page_url)
+            try:
+                return extract_youtube_redirect_url(page_html, target_host)
+            except ParseError:
+                continue
+        raise ParseError(f"No {target_host} URL found") from e
 
 
 check_playlist = check_html_contains("lockupViewModel")
