@@ -20,7 +20,7 @@ class YudouCollector(TwoStepCollectorMixin, BaseCollector):
     """Yudou 站点采集器（包含 AES 解密功能）"""
 
     name = "yudou"
-    home_page = "https://www.yudou789.top/"
+    home_page = "https://www.yudou99.com/"
     AES_PATTERN = r"U2FsdGVkX1[0-9A-Za-z+/=]+"
     PASSWORD_RANGE = (1000, 9999)
 
